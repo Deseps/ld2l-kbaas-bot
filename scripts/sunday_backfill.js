@@ -96,10 +96,15 @@ async function run(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
 
   let existingIds = [];
-  if (opts.existingPath && fs.existsSync(opts.existingPath)) {
+  let existingSource = 'none (all league matches listed)';
+  if (opts.existingPath) {
+    if (!fs.existsSync(opts.existingPath)) {
+      throw new Error(`--existing file not found: ${opts.existingPath}`);
+    }
     const rawExisting = JSON.parse(fs.readFileSync(opts.existingPath, 'utf8'));
     if (Array.isArray(rawExisting)) existingIds = rawExisting;
     else if (Array.isArray(rawExisting.dotaids)) existingIds = rawExisting.dotaids;
+    existingSource = `file:${path.basename(opts.existingPath)}`;
   }
 
   let leagueMatches;
@@ -118,6 +123,7 @@ async function run(argv = process.argv.slice(2)) {
   const report = {
     generated_at: new Date().toISOString(),
     source,
+    existing_source: existingSource,
     dry_run: opts.dryRun,
     total_seen: (leagueMatches || []).length,
     already_recorded_by_bot: skipped.length,
