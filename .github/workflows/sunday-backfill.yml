@@ -1,0 +1,45 @@
+name: LD2L Sunday OpenDota Backfill (Dry-Run Staged)
+
+on:
+  # Runs every Sunday night at 10:00 PM PT (Monday 06:00 UTC)
+  # Disabled safely until repository variable LD2L_LEAGUE_ID is set by an admin.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      league_id:
+        description: 'Steam/OpenDota League ID to check'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check-missing-matches:
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.LD2L_LEAGUE_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run dry-run backfill check
+        env:
+          LEAGUE_ID: ${{ github.event.inputs.league_id || vars.LD2L_LEAGUE_ID }}
+        run: |
+          node scripts/sunday_backfill.js \
+            --league-id "$LEAGUE_ID" \
+            --out backfill-report.json \
+            --dry-run
+
+      - name: Upload backfill report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ld2l-sunday-backfill-report
+          path: backfill-report.json
+          retention-days: 14
