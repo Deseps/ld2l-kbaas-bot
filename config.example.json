@@ -1,0 +1,4 @@
+{
+  "kbaas_url": "http://127.0.0.1:8200",
+  "kbaas_key": "replace-with-same-secret-as-KB_API_KEY"
+}

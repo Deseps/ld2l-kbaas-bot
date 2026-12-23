@@ -1,0 +1,13 @@
+services:
+  kbaas-bot:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - kbaas_state:/data
+
+volumes:
+  kbaas_state:
