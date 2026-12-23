@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LD2L — Visual Prelobby &amp; Auto-Lobby Bot Simulator</title>
+<style>
+  :root {
+    --slate: #364652;
+    --bg: #0e141a;
+    --card: #161f27;
+    --border: #2a3946;
+    --mint: #99d5c9;
+    --indigo: #645e9d;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+    --ink: #e6edf3;
+    --muted: #9fb0be;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    padding: 24px 18px 60px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 20px;
+  }
+  h1 { font-size: clamp(21px, 2.8vw, 27px); margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 13.8px; max-width: 720px; }
+  .links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .lnk {
+    color: var(--mint); text-decoration: none; font-size: 12.2px; font-weight: 700;
+    padding: 6px 11px; border: 1px solid rgba(153,213,201,.38); border-radius: 7px;
+    background: rgba(153,213,201,.08);
+  }
+  .lnk:hover { background: rgba(153,213,201,.16); }
+
+  /* State machine bar */
+  .states {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 18px;
+  }
+  .st {
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+    padding: 8px 10px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--muted);
+    transition: .2s ease;
+  }
+  .st b { display: block; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .st.active { border-color: var(--mint); background: rgba(153,213,201,.14); color: var(--mint); }
+  .st.done { border-color: var(--green); background: rgba(63,185,80,.14); color: #aff5b4; }
+  .st.bad { border-color: var(--red); background: rgba(248,81,73,.14); color: #ffdcd7; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  }
+  .p-hdr {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .p-hdr h2 { font-size: 15.5px; }
+  .pill {
+    font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+    background: #23303b; color: var(--muted);
+  }
+  .pill.ready { background: rgba(63,185,80,.18); color: #7ee787; border: 1px solid rgba(63,185,80,.45); }
+  .roster { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .player {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #10171d; border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; font-size: 13px;
+  }
+  .player .sub-tag {
+    font-family: var(--mono); font-size: 10.5px; background: rgba(210,153,34,.18); color: #f2cc60;
+    padding: 1px 6px; border-radius: 4px;
+  }
+  .btn {
+    border: none; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: .15s ease;
+  }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-rad { background: #1f7a68; color: #fff; }
+  .btn-dire { background: #645e9d; color: #fff; }
+  .btn-ok { background: #2ea043; color: #fff; }
+  .btn-warn { background: #b45309; color: #fff; }
+  .btn-red { background: #b91c1c; color: #fff; }
+  .btn-ghost { background: #24313d; color: var(--ink); border: 1px solid var(--border); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  .log-box {
+    background: #0a0f14; border: 1px solid var(--border); border-radius: 9px;
+    padding: 12px; font-family: var(--mono); font-size: 12px; color: #b8c9d6;
+    max-height: 270px; overflow-y: auto; white-space: pre-wrap;
+  }
+  .log-ok { color: #7ee787; }
+  .log-info { color: #79c0ff; }
+  .log-warn { color: #f2cc60; }
+
+  .banner {
+    background: rgba(153,213,201,.09); border: 1px solid rgba(153,213,201,.38); border-radius: 10px;
+    padding: 10px 14px; font-size: 13px; color: #dbe9f2; margin-bottom: 16px;
+  }
+
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+    .states { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>LD2L Prelobby &amp; Auto-Lobby Bot Simulator</h1>
+      <p class="sub">Visual dry-run of the exact <code>lib/prelobbies.js</code> ↔ <code>ld2l-kbaas-bot</code> workflow. No Steam account required — click both captains <strong>Ready</strong> to watch the bot auto-create the lobby and fire webhooks back into LD2L.</p>
+    </div>
+    <div class="links">
+      <a class="lnk" href="https://github.com/Deseps/ld2l-kbaas-bot" target="_blank" rel="noopener">Bot Source Repo ↗</a>
+      <a class="lnk" href="https://github.com/gmalysa/ld2l/pull/43" target="_blank" rel="noopener">PR #43 (Security) ↗</a>
+      <a class="lnk" href="./index.html">← Clean Site Preview</a>
+    </div>
+  </div>
+
+  <div class="banner">
+    <strong>Simulated Flow (Matches Real <code>ld2l.org</code> + <code>ld2l-kbaas-bot</code>):</strong> Captains lock in 5 players (including stand-ins so OpenDota pulls medals &amp; match records stay accurate) → both hit <strong>Ready</strong> → bot auto-creates lobby → game runs → webhook posts result back with <code>key: "[redacted]"</code>.
+  </div>
+
+  <div class="states" id="stateBar">
+    <div class="st" data-s="0"><b>0 · CREATED</b>Bot queued</div>
+    <div class="st" data-s="1"><b>1 · CREATING</b>GC spinning up</div>
+    <div class="st" data-s="2"><b>2 · FAILED</b>Retry / manual</div>
+    <div class="st" data-s="3"><b>3 · REMOVED</b>Canceled</div>
+    <div class="st" data-s="4"><b>4 · STARTED</b>Draft live</div>
+    <div class="st" data-s="5"><b>5 · COMPLETE</b>Result saved</div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="p-hdr">
+        <h2>Radiant (Home) Roster</h2>
+        <span class="pill" id="radPill">NOT READY</span>
+      </div>
+      <div class="roster" id="radRoster"></div>
+      <div class="actions">
+        <button class="btn btn-rad" id="radReadyBtn" onclick="toggleReady('rad')">Radiant Captain: Ready</button>
+        <button class="btn btn-ghost" onclick="toggleStandin('rad')" id="radSubBtn">Swap in Stand-In</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="p-hdr">
+        <h2>Dire (Away) Roster</h2>
+        <span class="pill" id="direPill">NOT READY</span>
+      </div>
+      <div class="roster" id="direRoster"></div>
+      <div class="actions">
+        <button class="btn btn-dire" id="direReadyBtn" onclick="toggleReady('dire')">Dire Captain: Ready</button>
+        <button class="btn btn-ghost" onclick="toggleStandin('dire')" id="direSubBtn">Swap in Stand-In</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="p-hdr">
+      <h2>Live Lobby Controls (Drop-In KBaaS Bot)</h2>
+      <span class="pill" id="lobbyStatusPill">IDLE · Waiting for both captains</span>
+    </div>
+    <div class="actions">
+      <button class="btn btn-ok" id="btnStart" disabled onclick="advanceState(4)">Simulate Game Started (State 4)</button>
+      <button class="btn btn-ok" id="btnWinRad" disabled onclick="completeMatch('radiant')">Complete: Radiant Win (State 5)</button>
+      <button class="btn btn-dire" id="btnWinDire" disabled onclick="completeMatch('dire')">Complete: Dire Win (State 5)</button>
+      <button class="btn btn-warn" id="btnCancel" disabled onclick="cancelLobby()">Cancel Lobby (State 3)</button>
+      <button class="btn btn-ghost" onclick="resetSim()">Reset Simulator</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="p-hdr">
+      <h2>Webhook Wire Log (Exact JSON Sent to <code>/lobbies/results</code>)</h2>
+      <span class="pill">key: "[redacted]" · 0 leaks</span>
+    </div>
+    <div class="log-box" id="logBox">Ready. Click both Radiant and Dire captains "Ready" to trigger POST /lobbies/create → LD2L webhook.</div>
+  </div>
+</div>
+
+<script>
+const BASE_RAD = [
+  { name: 'Winkx (Captain)', sub: false },
+  { name: 'Coplice', sub: false },
+  { name: 'Lotus', sub: false },
+  { name: 'Slashely', sub: false },
+  { name: 'moon river', sub: false }
+];
+const BASE_DIRE = [
+  { name: 'Kyhua (Captain)', sub: false },
+  { name: 'EpiPen', sub: false },
+  { name: 'notHunter', sub: false },
+  { name: 'Gotham', sub: false },
+  { name: 'teddy crispin', sub: false }
+];
+
+let radReady = false, direReady = false, radSub = false, direSub = false;
+let lobbyActive = false, lobbyState = -1, ident = 'ld2l-match-101';
+
+function renderRosters() {
+  const rad = BASE_RAD.map((p, i) => (i === 4 && radSub) ? { name: 'Jumpman (Signed-up Stand-In)', sub: true } : p);
+  const dire = BASE_DIRE.map((p, i) => (i === 4 && direSub) ? { name: 'pvcpipe (Signed-up Stand-In)', sub: true } : p);
+  document.getElementById('radRoster').innerHTML = rad.map(p =>
+    `<div class="player"><span>${p.name}</span>${p.sub ? '<span class="sub-tag">STAND-IN · MEDAL OK</span>' : '<span style="color:#7f97a8;font-size:11px;">ROSTERED</span>'}</div>`
+  ).join('');
+  document.getElementById('direRoster').innerHTML = dire.map(p =>
+    `<div class="player"><span>${p.name}</span>${p.sub ? '<span class="sub-tag">STAND-IN · MEDAL OK</span>' : '<span style="color:#7f97a8;font-size:11px;">ROSTERED</span>'}</div>`
+  ).join('');
+}
+
+function addLog(msg, cls = '') {
+  const box = document.getElementById('logBox');
+  const t = new Date().toLocaleTimeString();
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = `[${t}] ${msg}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateUi() {
+  const rp = document.getElementById('radPill');
+  rp.textContent = radReady ? 'READY ✓' : 'NOT READY';
+  rp.className = 'pill' + (radReady ? ' ready' : '');
+  const dp = document.getElementById('direPill');
+  dp.textContent = direReady ? 'READY ✓' : 'NOT READY';
+  dp.className = 'pill' + (direReady ? ' ready' : '');
+
+  document.getElementById('radReadyBtn').textContent = radReady ? 'Radiant: Un-ready' : 'Radiant Captain: Ready';
+  document.getElementById('direReadyBtn').textContent = direReady ? 'Dire: Un-ready' : 'Dire Captain: Ready';
+  document.getElementById('radReadyBtn').disabled = lobbyActive;
+  document.getElementById('direReadyBtn').disabled = lobbyActive;
+  document.getElementById('radSubBtn').disabled = lobbyActive;
+  document.getElementById('direSubBtn').disabled = lobbyActive;
+
+  document.getElementById('btnStart').disabled = !(lobbyActive && lobbyState === 0);
+  document.getElementById('btnWinRad').disabled = !(lobbyActive && (lobbyState === 0 || lobbyState === 4));
+  document.getElementById('btnWinDire').disabled = !(lobbyActive && (lobbyState === 0 || lobbyState === 4));
+  document.getElementById('btnCancel').disabled = !(lobbyActive && lobbyState < 4);
+
+  document.querySelectorAll('#stateBar .st').forEach(el => {
+    const s = Number(el.dataset.s);
+    el.className = 'st';
+    if (s === lobbyState) {
+      el.classList.add(s === 5 ? 'done' : (s === 2 || s === 3 ? 'bad' : 'active'));
+    }
+  });
+}
+
+function toggleStandin(side) {
+  if (side === 'rad') { radSub = !radSub; radReady = false; }
+  else { direSub = !direSub; direReady = false; }
+  renderRosters();
+  addLog(`${side === 'rad' ? 'Radiant' : 'Dire'} roster updated — ready state reset (matches lib/prelobbies.js).`, 'log-warn');
+  updateUi();
+}
+
+function toggleReady(side) {
+  if (lobbyActive) return;
+  if (side === 'rad') radReady = !radReady;
+  else direReady = !direReady;
+  addLog(`${side === 'rad' ? 'Radiant' : 'Dire'} captain clicked ${ (side === 'rad' ? radReady : direReady) ? 'Ready' : 'Un-ready' }.`, 'log-info');
+  if (radReady && direReady) {
+    launchLobby();
+  }
+  updateUi();
+}
+
+function launchLobby() {
+  lobbyActive = true;
+  lobbyState = 0;
+  document.getElementById('lobbyStatusPill').textContent = `ACTIVE · ${ident} (state 0)`;
+  document.getElementById('lobbyStatusPill').className = 'pill ready';
+  addLog(`LD2L → POST /lobbies/create { ident: "${ident}", teams: [5, 5], key: "[redacted]" }`, 'log-info');
+  addLog(`BOT → POST /lobbies/results { key: "[redacted]", ident: "${ident}", state: 0, reason: "Mock lobby created" }`, 'log-ok');
+}
+
+function advanceState(s) {
+  lobbyState = s;
+  document.getElementById('lobbyStatusPill').textContent = `IN GAME · ${ident} (state ${s})`;
+  addLog(`BOT → POST /lobbies/results { key: "[redacted]", ident: "${ident}", state: ${s}, reason: "Draft live in Dota 2" }`, 'log-info');
+  updateUi();
+}
+
+function completeMatch(winner) {
+  lobbyState = 5;
+  lobbyActive = false;
+  const matchId = '9000000' + Math.floor(100 + Math.random() * 899);
+  const outcome = winner === 'radiant' ? 'k_EMatchOutcome_RadiantVictory' : 'k_EMatchOutcome_DireVictory';
+  document.getElementById('lobbyStatusPill').textContent = `COMPLETE · Match #${matchId} (${winner.toUpperCase()} WIN)`;
+  addLog(`BOT → POST /lobbies/results { key: "[redacted]", ident: "${ident}", state: 5, match: { matchId: "${matchId}", matchOutcome: "${outcome}", players: [10], picksBans: [10] } }`, 'log-ok');
+  addLog(`LD2L → parseResults() saved Match #${matchId} + accurate stand-in records.`, 'log-ok');
+  updateUi();
+}
+
+function cancelLobby() {
+  lobbyState = 3;
+  lobbyActive = false;
+  radReady = false;
+  direReady = false;
+  document.getElementById('lobbyStatusPill').textContent = `REMOVED · ${ident} canceled`;
+  document.getElementById('lobbyStatusPill').className = 'pill';
+  addLog(`LD2L → POST /lobbies/remove { ident: "${ident}", key: "[redacted]" }`, 'log-warn');
+  addLog(`BOT → POST /lobbies/results { key: "[redacted]", ident: "${ident}", state: 3, reason: "Removed via /lobbies/remove" }`, 'log-warn');
+  updateUi();
+}
+
+function resetSim() {
+  radReady = false; direReady = false; lobbyActive = false; lobbyState = -1;
+  document.getElementById('lobbyStatusPill').textContent = 'IDLE · Waiting for both captains';
+  document.getElementById('lobbyStatusPill').className = 'pill';
+  document.getElementById('logBox').textContent = 'Reset. Click both Radiant and Dire captains "Ready" to test again.';
+  renderRosters();
+  updateUi();
+}
+
+renderRosters();
+updateUi();
+</script>
+</body>
+</html>
